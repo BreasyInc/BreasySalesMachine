@@ -890,14 +890,53 @@ router.post('/import-csv', (req, res) => {
     for (const row of records) {
       try {
         const phone = normalizePhone(row.phone || row.Phone || row.PHONE || row['Phone Number'] || row['phone_number'] || row['Phone number'] || row['Mobile Phone Number'] || row['Mobile Phone'] || '');
-        const email = (row.email || row.Email || row.EMAIL || row['Email Address'] || row['email_address'] || '').trim().toLowerCase();
-        const firstName = row.first_name || row.FirstName || row.firstname || row['First Name'] || row['First name'] || '';
-        const lastName = row.last_name || row.LastName || row.lastname || row['Last Name'] || row['Last name'] || '';
+        let email = (row.email || row.Email || row.EMAIL || row['Email Address'] || row['email_address'] || row['Associated Email'] || '').trim().toLowerCase();
+        let firstName = row.first_name || row.FirstName || row.firstname || row['First Name'] || row['First name'] || '';
+        let lastName = row.last_name || row.LastName || row.lastname || row['Last Name'] || row['Last name'] || '';
         const companyName = row.company_name || row.CompanyName || row.company || row.Company || row['Company Name'] || row['Company name'] || row['Associated Company'] || '';
         const serviceType = row.service_type || row.ServiceType || row['Service Type'] || row.service || '';
-        const city = row.city || row.City || '';
-        const state = row.state || row.State || row['State/Region'] || row['State/region'] || '';
+        const address = row.address || row.Address || row['Street Address'] || row['street_address'] || '';
+        const hubspotId = row.hubspot_id || row['Record ID'] || row['HubSpot ID'] || '';
         const industry = row.industry || row.Industry || '';
+
+        // Parse "Markets (Companies)" into city/state (e.g. "Tampa Bay, FL" or "Tampa Bay, FL; Orlando, FL")
+        const market = row['Markets (Companies)'] || row.market || row.Market || '';
+        let city = row.city || row.City || '';
+        let state = row.state || row.State || row['State/Region'] || row['State/region'] || '';
+        if (!city && !state && market) {
+          const firstMarket = market.split(';')[0].trim();
+          const parts = firstMarket.split(',').map(s => s.trim());
+          if (parts.length >= 2) {
+            city = parts.slice(0, -1).join(', ');
+            state = parts[parts.length - 1];
+          } else if (parts.length === 1) {
+            city = parts[0];
+          }
+        }
+
+        // Parse "Associated Contact" for name/email (e.g. "Leomis Barrios (heroesmowing@gmail.com)")
+        const associatedContact = row['Associated Contact'] || '';
+        if (associatedContact) {
+          const contactMatch = associatedContact.match(/^(.+?)(?:\s*\(([^)]+)\))?$/);
+          if (contactMatch) {
+            const contactName = contactMatch[1].trim();
+            // Only use as person name if it differs from company name (not a company echo)
+            const isCompanyEcho = contactName.toLowerCase() === companyName.toLowerCase();
+            if (!isCompanyEcho && !firstName && !lastName) {
+              const nameParts = contactName.split(/\s+/);
+              if (nameParts.length >= 2) {
+                firstName = nameParts[0];
+                lastName = nameParts.slice(1).join(' ');
+              } else if (nameParts.length === 1) {
+                firstName = nameParts[0];
+              }
+            }
+            // Always extract email from parentheses if available
+            if (contactMatch[2] && !email && isValidEmail(contactMatch[2].trim())) {
+              email = contactMatch[2].trim().toLowerCase();
+            }
+          }
+        }
 
         // Basic validation
         if (!phone && !email) {
@@ -979,6 +1018,8 @@ router.post('/import-csv', (req, res) => {
           service_type: serviceType,
           city,
           state,
+          address,
+          hubspot_id: hubspotId,
           source,
           campaign_id: campaignId,
           sequence_id: sequenceId,
