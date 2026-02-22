@@ -11,6 +11,7 @@ const { sendQuickSMS, initiateManualCall } = require('../integrations/telephonyP
 const { initiateCall } = require('../integrations/vapi');
 const { parse } = require('csv-parse/sync');
 const { validateLead } = require('../services/leadValidator');
+const db = require('../database/db');
 
 /**
  * GET /api/leads — List all leads with filtering
@@ -883,16 +884,19 @@ router.post('/import-csv', (req, res) => {
     const rejectionReasons = {};
     const gradeDistribution = { A: 0, B: 0, C: 0, D: 0, F: 0 };
 
+    // Wrap in transaction for massive speed boost on large imports (10k+ rows)
+    const runImport = db.transaction(() => {
+
     for (const row of records) {
       try {
-        const phone = normalizePhone(row.phone || row.Phone || row.PHONE || '');
-        const email = (row.email || row.Email || row.EMAIL || '').trim().toLowerCase();
-        const firstName = row.first_name || row.FirstName || row.firstname || row['First Name'] || '';
-        const lastName = row.last_name || row.LastName || row.lastname || row['Last Name'] || '';
-        const companyName = row.company_name || row.CompanyName || row.company || row.Company || '';
+        const phone = normalizePhone(row.phone || row.Phone || row.PHONE || row['Phone Number'] || row['phone_number'] || row['Phone number'] || row['Mobile Phone Number'] || row['Mobile Phone'] || '');
+        const email = (row.email || row.Email || row.EMAIL || row['Email Address'] || row['email_address'] || '').trim().toLowerCase();
+        const firstName = row.first_name || row.FirstName || row.firstname || row['First Name'] || row['First name'] || '';
+        const lastName = row.last_name || row.LastName || row.lastname || row['Last Name'] || row['Last name'] || '';
+        const companyName = row.company_name || row.CompanyName || row.company || row.Company || row['Company Name'] || row['Company name'] || row['Associated Company'] || '';
         const serviceType = row.service_type || row.ServiceType || row['Service Type'] || row.service || '';
         const city = row.city || row.City || '';
-        const state = row.state || row.State || '';
+        const state = row.state || row.State || row['State/Region'] || row['State/region'] || '';
         const industry = row.industry || row.Industry || '';
 
         // Basic validation
@@ -970,7 +974,7 @@ router.post('/import-csv', (req, res) => {
           email,
           phone,
           company_name: companyName,
-          job_title: row.job_title || row.title || row.Title || '',
+          job_title: row.job_title || row.title || row.Title || row['Job Title'] || row['Job title'] || '',
           industry,
           service_type: serviceType,
           city,
@@ -982,7 +986,7 @@ router.post('/import-csv', (req, res) => {
           quality_score: validation?.quality_score || 0,
           qualification_grade: validation?.qualification_grade || '',
           data_completeness: validation?.data_completeness || 0,
-          website: row.website || row.Website || '',
+          website: row.website || row.Website || row['Website URL'] || row['Website url'] || '',
         });
 
         // Auto-match to company
@@ -1000,6 +1004,10 @@ router.post('/import-csv', (req, res) => {
         errorDetails.push(err.message);
       }
     }
+
+    }); // end db.transaction
+
+    runImport();
 
     // Update campaign counts
     Campaign.updateCounts(campaignId);
