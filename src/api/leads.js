@@ -982,7 +982,7 @@ router.post('/import-csv', (req, res) => {
             });
             // Persist skipped lead in DB so it appears on the Leads page Skipped tab
             try {
-              Lead.create({
+              const skippedLead = Lead.create({
                 first_name: firstName,
                 last_name: lastName,
                 email,
@@ -998,8 +998,6 @@ router.post('/import-csv', (req, res) => {
                 notes: reason,
                 tags: 'skipped',
               });
-              // Set status to 'skipped' after creation (create defaults to 'new')
-              const skippedLead = Lead.findByPhone(phone) || Lead.findByEmail(email);
               if (skippedLead) {
                 Lead.update(skippedLead.id, { status: 'skipped', sequence_status: 'stopped' });
               }
