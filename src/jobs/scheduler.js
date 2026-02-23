@@ -44,6 +44,29 @@ function startScheduler() {
     }
   });
 
+  // Research agent — every hour, enrich newly imported leads
+  cron.schedule('0 * * * *', async () => {
+    try {
+      const { runBulkEnrichment, getRunStatus } = require('../services/bulkEnrichAgent');
+      if (getRunStatus()) {
+        console.log('[CRON] Research agent skipped — already running');
+        return;
+      }
+      console.log('[CRON] Research agent starting...');
+      await runBulkEnrichment({
+        query: { maxCompleteness: 50, limit: 50 },
+        campaignId: 1,
+        delayMs: 3000,
+      }, (data) => {
+        if (data.type === 'done') {
+          console.log(`[CRON] Research agent complete: ${data.completed} processed, ${data.updated} updated, ${data.failed} failed`);
+        }
+      });
+    } catch (err) {
+      console.error('[CRON] Research agent error:', err.message);
+    }
+  });
+
   // Also run daily metrics rollup at midnight
   cron.schedule('59 23 * * *', () => {
     try {

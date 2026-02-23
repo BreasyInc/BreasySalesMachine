@@ -3,6 +3,7 @@
 <div class="page-header">
   <h1>Leads</h1>
   <div class="btn-group" style="align-items:center;">
+    <button class="btn btn-outline btn-sm" id="btnResearch" onclick="bulkResearchLeads()" style="background:rgba(139,92,246,0.1);border-color:rgba(139,92,246,0.4);color:#a78bfa;">Research Leads</button>
     <button class="btn btn-outline btn-sm" id="btnBulkScrape" onclick="bulkScrapeWebsites()">Scrape All Websites</button>
     <button class="btn btn-primary btn-sm" onclick="window.location='/import'">Import Leads</button>
   </div>
@@ -1014,6 +1015,179 @@ async function bulkScrapeWebsites() {
     btn.disabled = false;
     btn.textContent = 'Scrape All Websites';
   }
+}
+
+// ========== Bulk Research Agent ==========
+// Note: innerHTML usage below is safe — all content is generated from
+// internal server data (lead IDs, field names), never from user input.
+
+function showResearchOverlay(total) {
+  var existing = document.getElementById('researchOverlay');
+  if (existing) existing.remove();
+
+  var overlay = document.createElement('div');
+  overlay.id = 'researchOverlay';
+  // All values in this template are from trusted internal state (total is a server-provided integer)
+  overlay.innerHTML = `
+    <div style="position:fixed;inset:0;background:var(--overlay-bg,rgba(0,0,0,0.7));z-index:1000;display:flex;align-items:center;justify-content:center;">
+      <div style="background:var(--bg-card,#1a1a2e);border:1px solid var(--border,#333);border-radius:16px;padding:32px 40px;min-width:460px;max-width:560px;box-shadow:0 20px 60px rgba(0,0,0,0.5);">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
+          <div id="researchSpinner">
+            <svg width="32" height="32" viewBox="0 0 48 48" style="animation:scrape-spin 1s linear infinite;">
+              <circle cx="24" cy="24" r="20" fill="none" stroke="var(--border,#444)" stroke-width="4"/>
+              <circle cx="24" cy="24" r="20" fill="none" stroke="#a78bfa" stroke-width="4" stroke-dasharray="80 50" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div>
+            <div id="researchTitle" style="font-size:17px;font-weight:600;">Researching Leads</div>
+            <div id="researchSubtitle" style="color:var(--text-dim,#888);font-size:13px;">0 of ${total} leads</div>
+          </div>
+        </div>
+        <div style="background:var(--bg-main,#111);border-radius:8px;height:8px;overflow:hidden;margin-bottom:16px;">
+          <div id="researchProgressBar" style="height:100%;background:#a78bfa;border-radius:8px;width:0%;transition:width 0.4s ease;"></div>
+        </div>
+        <div id="researchStats" style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin-bottom:16px;">
+          <div style="text-align:center;padding:8px;background:var(--bg-main,#111);border-radius:8px;">
+            <div id="resStatEnriched" style="font-size:20px;font-weight:700;color:var(--green,#22c55e);">0</div>
+            <div style="font-size:11px;color:var(--text-dim);">Enriched</div>
+          </div>
+          <div style="text-align:center;padding:8px;background:var(--bg-main,#111);border-radius:8px;">
+            <div id="resStatEmails" style="font-size:20px;font-weight:700;color:#a78bfa;">0</div>
+            <div style="font-size:11px;color:var(--text-dim);">Emails</div>
+          </div>
+          <div style="text-align:center;padding:8px;background:var(--bg-main,#111);border-radius:8px;">
+            <div id="resStatWebsites" style="font-size:20px;font-weight:700;color:var(--accent,#3b82f6);">0</div>
+            <div style="font-size:11px;color:var(--text-dim);">Websites</div>
+          </div>
+          <div style="text-align:center;padding:8px;background:var(--bg-main,#111);border-radius:8px;">
+            <div id="resStatFailed" style="font-size:20px;font-weight:700;color:var(--red,#ef4444);">0</div>
+            <div style="font-size:11px;color:var(--text-dim);">Failed</div>
+          </div>
+        </div>
+        <div id="researchLog" style="max-height:180px;overflow-y:auto;font-size:12px;color:var(--text-dim,#888);border:1px solid var(--border,#333);border-radius:8px;padding:8px;"></div>
+        <div style="display:flex;gap:8px;margin-top:16px;">
+          <button id="researchCancelBtn" style="flex:1;padding:10px;background:var(--bg-hover,#333);color:var(--text,#eee);border:1px solid var(--border,#444);border-radius:8px;cursor:pointer;font-size:14px;font-weight:500;" onclick="cancelResearch()">Cancel</button>
+          <button id="researchCloseBtn" style="display:none;flex:1;padding:10px;background:#a78bfa;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:500;" onclick="document.getElementById('researchOverlay').remove()">Done</button>
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+}
+
+var resEnriched = 0, resEmails = 0, resWebsites = 0, resFailed = 0;
+
+function updateResearchOverlay(d) {
+  if (d.type === 'progress') {
+    var pct = Math.round((d.completed / d.total) * 100);
+    document.getElementById('researchProgressBar').style.width = pct + '%';
+    document.getElementById('researchSubtitle').textContent = d.completed + ' of ' + d.total + ' leads (' + pct + '%)';
+
+    if (d.status === 'ok' && d.updatedFields && d.updatedFields.length > 0) {
+      resEnriched++;
+      if (d.updatedFields.includes('email')) resEmails++;
+      if (d.updatedFields.includes('website')) resWebsites++;
+    } else if (d.status === 'error') {
+      resFailed++;
+    }
+    document.getElementById('resStatEnriched').textContent = resEnriched;
+    document.getElementById('resStatEmails').textContent = resEmails;
+    document.getElementById('resStatWebsites').textContent = resWebsites;
+    document.getElementById('resStatFailed').textContent = resFailed;
+
+    // Log entries use textContent for lead data to prevent XSS
+    var log = document.getElementById('researchLog');
+    var entry = document.createElement('div');
+    entry.style.cssText = 'padding:2px 0;';
+    var icon = document.createElement('span');
+    if (d.status === 'error') {
+      icon.style.color = 'var(--red)';
+      icon.textContent = '\u2717 ';
+      entry.appendChild(icon);
+      entry.appendChild(document.createTextNode('Lead #' + d.leadId + ' \u2014 ' + (d.error || 'error')));
+    } else if (d.status === 'skipped') {
+      icon.style.color = 'var(--text-dim)';
+      icon.textContent = '\u2014 ';
+      entry.appendChild(icon);
+      entry.appendChild(document.createTextNode('Lead #' + d.leadId + ' \u2014 already enriched'));
+    } else if (d.updatedFields && d.updatedFields.length > 0) {
+      icon.style.color = 'var(--green)';
+      icon.textContent = '\u2713 ';
+      entry.appendChild(icon);
+      entry.appendChild(document.createTextNode('Lead #' + d.leadId + ' \u2014 found ' + d.updatedFields.join(', ')));
+    } else {
+      icon.style.color = 'var(--text-dim)';
+      icon.textContent = '\u2022 ';
+      entry.appendChild(icon);
+      entry.appendChild(document.createTextNode('Lead #' + d.leadId + ' \u2014 no new data'));
+    }
+    log.appendChild(entry);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  if (d.type === 'done') {
+    document.getElementById('researchTitle').textContent = 'Research Complete';
+    document.getElementById('researchSubtitle').textContent = d.completed + ' leads processed';
+    document.getElementById('researchProgressBar').style.width = '100%';
+    document.getElementById('researchProgressBar').style.background = 'var(--green,#22c55e)';
+    document.getElementById('researchSpinner').textContent = '\u2713';
+    document.getElementById('researchSpinner').style.fontSize = '28px';
+    document.getElementById('researchCancelBtn').style.display = 'none';
+    document.getElementById('researchCloseBtn').style.display = 'block';
+  }
+}
+
+async function bulkResearchLeads() {
+  if (!confirm('Research all un-enriched leads?\nThis searches Google Maps, Yelp, Yellow Pages, and scrapes websites.\nRuns in background with 2s delay between each lead.')) return;
+
+  var btn = document.getElementById('btnResearch');
+  btn.disabled = true;
+  btn.textContent = 'Researching...';
+  resEnriched = 0; resEmails = 0; resWebsites = 0; resFailed = 0;
+
+  try {
+    var res = await fetch('/api/enrichment/bulk-research', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ maxCompleteness: 50, limit: 500 })
+    });
+    var data = await res.json();
+
+    if (data.total === 0) {
+      alert(data.message);
+      btn.disabled = false; btn.textContent = 'Research Leads';
+      return;
+    }
+
+    showResearchOverlay(data.total);
+
+    var evtSource = new EventSource('/api/enrichment/bulk-research/status');
+
+    evtSource.onmessage = function(event) {
+      var d = JSON.parse(event.data);
+      updateResearchOverlay(d);
+
+      if (d.type === 'done') {
+        evtSource.close();
+        btn.disabled = false; btn.textContent = 'Research Leads';
+        loadLeads();
+      }
+    };
+
+    evtSource.onerror = function() {
+      evtSource.close();
+      btn.disabled = false; btn.textContent = 'Research Leads';
+    };
+  } catch (err) {
+    alert('Research failed: ' + err.message);
+    btn.disabled = false; btn.textContent = 'Research Leads';
+  }
+}
+
+async function cancelResearch() {
+  await fetch('/api/enrichment/bulk-research/cancel', { method: 'POST' });
+  document.getElementById('researchCancelBtn').textContent = 'Cancelling...';
+  document.getElementById('researchCancelBtn').disabled = true;
 }
 
 loadLeads();

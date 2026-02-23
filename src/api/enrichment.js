@@ -635,4 +635,90 @@ router.post('/bulk-website-scrape', async (req, res) => {
   console.log(`[ENRICHMENT] Bulk website scrape complete: ${completed} scraped, ${updated} updated, ${failed} failed`);
 });
 
+// ---------------------------------------------------------------------------
+// Bulk Research Agent — enrich leads through full pipeline
+// ---------------------------------------------------------------------------
+router.get('/bulk-research/status', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders();
+
+  const listener = (data) => {
+    res.write(`data: ${JSON.stringify(data)}\n\n`);
+  };
+
+  if (!router._researchSSEListeners) router._researchSSEListeners = [];
+  router._researchSSEListeners.push(listener);
+
+  // Send current status if run is in progress (reconnect support)
+  const { getRunStatus } = require('../services/bulkEnrichAgent');
+  const status = getRunStatus();
+  if (status) {
+    res.write(`data: ${JSON.stringify({ type: 'reconnect', ...status })}\n\n`);
+  }
+
+  req.on('close', () => {
+    router._researchSSEListeners = (router._researchSSEListeners || []).filter(l => l !== listener);
+  });
+});
+
+router.post('/bulk-research', async (req, res) => {
+  const { runBulkEnrichment, getRunStatus } = require('../services/bulkEnrichAgent');
+
+  if (getRunStatus()) {
+    return res.status(409).json({ error: 'Enrichment already running', run: getRunStatus() });
+  }
+
+  const { leadIds, maxCompleteness, limit, campaignId, delayMs } = req.body;
+
+  let options;
+  if (leadIds && leadIds.length > 0) {
+    options = { leadIds };
+  } else {
+    options = { query: { maxCompleteness: maxCompleteness || 50, limit: limit || 200 } };
+  }
+  options.campaignId = campaignId || 1;
+  options.delayMs = delayMs || 2000;
+
+  // Count how many leads will be processed
+  let total;
+  if (options.leadIds) {
+    total = options.leadIds.length;
+  } else {
+    const q = options.query;
+    total = db.prepare(`
+      SELECT COUNT(*) as c FROM leads
+      WHERE status NOT IN ('do_not_call', 'bad_data', 'skipped', 'duplicate')
+        AND (data_completeness < ? OR data_completeness IS NULL OR data_completeness = 0)
+        AND (enrichment_sources IS NULL OR enrichment_sources = ''
+             OR enrichment_sources NOT LIKE '%google_maps%')
+    `).get(q.maxCompleteness || 50).c;
+    total = Math.min(total, q.limit || 200);
+  }
+
+  if (total === 0) {
+    return res.json({ success: true, message: 'All leads are already enriched', total: 0 });
+  }
+
+  res.json({ success: true, message: `Researching ${total} leads in background...`, total });
+
+  function emit(data) {
+    if (router._researchSSEListeners) {
+      router._researchSSEListeners.forEach(fn => fn(data));
+    }
+  }
+
+  runBulkEnrichment(options, emit).catch(err => {
+    console.error('[RESEARCH-AGENT] Fatal error:', err.message);
+    emit({ type: 'done', error: err.message, completed: 0, total: 0, updated: 0, failed: 0 });
+  });
+});
+
+router.post('/bulk-research/cancel', (req, res) => {
+  const { cancelRun } = require('../services/bulkEnrichAgent');
+  cancelRun();
+  res.json({ success: true, message: 'Cancel requested' });
+});
+
 module.exports = router;
