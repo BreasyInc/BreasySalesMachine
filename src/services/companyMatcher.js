@@ -68,37 +68,38 @@ function matchLeadToCompany(lead) {
   const websiteDomain = extractWebsiteDomain(lead.website);
   const domain = emailDomain || websiteDomain;
 
-  if (!domain) return null;
+  // Need at least a domain or a company name to match
+  if (!domain && !lead.company_name) return null;
 
-  // Check if company with this domain already exists
-  let company = Company.findByDomain(domain);
+  let company = null;
 
-  if (!company) {
-    // Also check the alternate domain (if email gave us one domain and website gave another)
-    if (emailDomain && websiteDomain && emailDomain !== websiteDomain) {
+  // 1. Try matching by domain
+  if (domain) {
+    company = Company.findByDomain(domain);
+    if (!company && emailDomain && websiteDomain && emailDomain !== websiteDomain) {
       company = Company.findByDomain(websiteDomain);
     }
   }
 
-  if (!company) {
-    // Try matching by company name
-    if (lead.company_name) {
-      company = Company.findByName(lead.company_name);
-      // If found by name but domain is different/missing, update domain
-      if (company && !company.domain) {
-        Company.update(company.id, { domain });
-      }
+  // 2. Try matching by company name
+  if (!company && lead.company_name) {
+    company = Company.findByName(lead.company_name);
+    if (company && domain && !company.domain) {
+      Company.update(company.id, { domain });
     }
   }
 
+  // 3. Create new company if no match found
   if (!company) {
-    // Create new company from lead data
+    const companyName = lead.company_name || (domain ? domain.split('.')[0].charAt(0).toUpperCase() + domain.split('.')[0].slice(1) : null);
+    if (!companyName) return null;
+
     company = Company.create({
-      name: lead.company_name || domain.split('.')[0].charAt(0).toUpperCase() + domain.split('.')[0].slice(1),
-      domain,
-      website: lead.website || `https://${domain}`,
-      phone: '', // Don't copy lead phone to company
-      email: '', // Don't copy lead email to company
+      name: companyName,
+      domain: domain || '',
+      website: lead.website || (domain ? `https://${domain}` : ''),
+      phone: '',
+      email: '',
       address: lead.address || '',
       city: lead.city || '',
       state: lead.state || '',
@@ -107,7 +108,7 @@ function matchLeadToCompany(lead) {
       rating: lead.rating || 0,
       review_count: lead.review_count || 0,
     });
-    console.log(`[COMPANY-MATCHER] Created company: "${company.name}" (${domain})`);
+    console.log(`[COMPANY-MATCHER] Created company: "${company.name}" (${domain || 'no domain'})`);
   }
 
   // Link lead to company

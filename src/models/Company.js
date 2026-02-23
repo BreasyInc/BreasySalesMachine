@@ -35,7 +35,7 @@ const Company = {
 
   findByName(name) {
     if (!name) return null;
-    return db.prepare('SELECT * FROM companies WHERE LOWER(name) = LOWER(?)').get(name);
+    return db.prepare('SELECT * FROM companies WHERE LOWER(TRIM(name)) = LOWER(TRIM(?))').get(name);
   },
 
   update(id, data) {
