@@ -164,7 +164,12 @@ const Lead = {
   },
 
   isOnSuppressionList(phone, email) {
-    return db.prepare('SELECT * FROM suppression_list WHERE phone = ? OR email = ?').get(phone || '', email || '');
+    const conditions = [];
+    const params = [];
+    if (phone) { conditions.push('phone = ?'); params.push(phone); }
+    if (email) { conditions.push('email = ?'); params.push(email); }
+    if (!conditions.length) return null;
+    return db.prepare(`SELECT * FROM suppression_list WHERE ${conditions.join(' OR ')}`).get(...params);
   },
 
   addToSuppressionList(phone, email, reason) {

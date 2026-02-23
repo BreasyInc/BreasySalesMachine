@@ -884,7 +884,6 @@ router.post('/import-csv', (req, res) => {
     const rejectedDetails = [];
     const rejectionReasons = {};
     const gradeDistribution = { A: 0, B: 0, C: 0, D: 0, F: 0 };
-    let _dupAttempts = 0, _dupSuccess = 0, _dupFail = 0, _skipAttempts = 0, _skipSuccess = 0;
 
     // Wrap in transaction for massive speed boost on large imports (10k+ rows)
     const runImport = db.transaction(() => {
@@ -970,7 +969,6 @@ router.post('/import-csv', (req, res) => {
           });
           // Persist duplicate row in DB so it appears on the Leads page Duplicates tab
           try {
-            _dupAttempts++;
             const matchedField = existingByPhone ? 'phone' : 'email';
             const dupLead = Lead.create({
               first_name: firstName, last_name: lastName, email, phone,
@@ -982,12 +980,8 @@ router.post('/import-csv', (req, res) => {
             });
             if (dupLead) {
               Lead.update(dupLead.id, { status: 'duplicate', sequence_status: 'stopped' });
-              _dupSuccess++;
-            } else {
-              _dupFail++;
-              console.log('[IMPORT-DUP] Lead.create returned null');
             }
-          } catch (e) { _dupFail++; console.log('[IMPORT-DUP] Error:', e.message); }
+          } catch (e) { /* ignore if insert fails */ }
           continue;
         }
 
@@ -1098,7 +1092,6 @@ router.post('/import-csv', (req, res) => {
     }); // end db.transaction
 
     runImport();
-    console.log(`[IMPORT] Dup creates: attempted=${_dupAttempts} success=${_dupSuccess} fail=${_dupFail} | duplicates counter=${duplicates}`);
 
     // Update campaign counts
     Campaign.updateCounts(campaignId);
