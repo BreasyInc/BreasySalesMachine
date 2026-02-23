@@ -98,7 +98,7 @@
     <option value="100">100 or less</option>
     <option value="0">0 reviews</option>
   </select>
-  <span id="leadCount" style="color:var(--text-dim);font-size:13px;"></span>
+  <span id="leadCount" style="color:var(--text-dim);font-size:14px;"></span>
 </div>
 
 <!-- Lead List -->
@@ -109,7 +109,7 @@
 <!-- Pagination -->
 <div style="display:flex;justify-content:center;gap:12px;margin-top:16px;">
   <button class="btn btn-outline btn-sm" id="prevBtn" onclick="changePage(-1)" disabled>Previous</button>
-  <span id="pageInfo" style="color:var(--text-dim);font-size:13px;line-height:30px;">Page 1</span>
+  <span id="pageInfo" style="color:var(--text-dim);font-size:14px;line-height:30px;">Page 1</span>
   <button class="btn btn-outline btn-sm" id="nextBtn" onclick="changePage(1)">Next</button>
 </div>
 
@@ -157,20 +157,21 @@
     margin-bottom: 20px;
   }
   .leads-stat-card {
-    background: var(--card);
+    background: var(--bg-card);
     border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 16px 20px;
+    border-radius: var(--radius);
+    padding: 20px 24px;
     text-align: center;
+    box-shadow: var(--shadow-sm);
   }
   .leads-stat-value {
-    font-size: 28px;
+    font-size: 32px;
     font-weight: 700;
     color: var(--text);
     line-height: 1.2;
   }
   .leads-stat-label {
-    font-size: 12px;
+    font-size: 13px;
     color: var(--text-dim);
     margin-top: 4px;
     text-transform: uppercase;
@@ -184,26 +185,26 @@
     margin-bottom: 16px;
   }
   .leads-stat-card-sm {
-    background: var(--card);
+    background: var(--bg-card);
     border: 1px solid var(--border);
     border-radius: 8px;
-    padding: 10px 12px;
+    padding: 12px 14px;
     display: flex;
     align-items: center;
     gap: 8px;
   }
   .leads-stat-sm-icon {
-    font-size: 14px;
+    font-size: 15px;
     opacity: 0.6;
   }
   .leads-stat-sm-value {
-    font-size: 16px;
+    font-size: 17px;
     font-weight: 700;
     color: var(--text);
     font-variant-numeric: tabular-nums;
   }
   .leads-stat-sm-label {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--text-dim);
   }
 
@@ -216,13 +217,14 @@
   .lead-card {
     display: flex;
     align-items: center;
-    gap: 14px;
-    background: var(--card);
+    gap: 16px;
+    background: var(--bg-card);
     border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 12px 16px;
+    border-radius: var(--radius);
+    padding: 14px 20px;
     cursor: pointer;
-    transition: border-color 0.15s, background 0.15s;
+    transition: border-color var(--transition), background var(--transition), box-shadow var(--transition);
+    box-shadow: var(--shadow-sm);
   }
   .lead-card:hover {
     border-color: var(--blue);
@@ -268,7 +270,7 @@
   }
   .lead-company {
     color: var(--text-dim);
-    font-size: 12px;
+    font-size: 13px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -277,7 +279,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    font-size: 12px;
+    font-size: 13px;
     color: var(--text-dim);
   }
   .lead-service {
@@ -318,7 +320,7 @@
   .lead-score-circle.tier-cold { border-color: #64748b; color: #94a3b8; background: rgba(148,163,184,0.06); }
   .lead-score-circle.tier-dead { border-color: var(--red); color: var(--red); background: rgba(239,68,68,0.06); }
   .lead-tier-label {
-    font-size: 10px;
+    font-size: 11px;
     text-transform: uppercase;
     letter-spacing: 0.4px;
     font-weight: 600;
@@ -340,7 +342,7 @@
   .lead-status-tag {
     display: inline-flex;
     align-items: center;
-    padding: 3px 10px;
+    padding: 4px 12px;
     border-radius: 12px;
     font-size: 11px;
     font-weight: 600;
@@ -356,7 +358,7 @@
   .status-not_a_fit { background: rgba(148,163,184,0.12); color: #94a3b8; }
 
   .lead-seq-tag {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--text-dim);
   }
   .lead-seq-tag.seq-active { color: var(--blue); }
@@ -374,11 +376,11 @@
     display: flex;
     align-items: center;
     gap: 3px;
-    font-size: 12px;
+    font-size: 13px;
     color: var(--text-dim);
   }
   .lead-activity-icon {
-    font-size: 13px;
+    font-size: 14px;
     opacity: 0.7;
   }
   .lead-activity-count {
@@ -401,11 +403,11 @@
     min-width: 70px;
   }
   .lead-last-contact {
-    font-size: 12px;
+    font-size: 13px;
     color: var(--text-dim);
   }
   .lead-created {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--text-dim);
     opacity: 0.6;
   }
@@ -485,7 +487,7 @@
     flex: 1;
     padding: 12px 16px;
     text-align: center;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     color: var(--text-dim);
     cursor: pointer;
@@ -521,7 +523,7 @@
   }
   .sidebar-info-table td {
     padding: 8px 0;
-    font-size: 13px;
+    font-size: 14px;
     vertical-align: top;
   }
   .sidebar-info-table td:first-child {
@@ -551,7 +553,7 @@
     color: var(--text);
   }
   .sidebar-stat-lbl {
-    font-size: 10px;
+    font-size: 11px;
     color: var(--text-dim);
     margin-top: 4px;
     text-transform: uppercase;
@@ -564,17 +566,17 @@
     border-bottom: none;
   }
   .sidebar-activity-time {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--text-dim);
   }
   .sidebar-activity-type {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     color: var(--text);
     margin: 4px 0;
   }
   .sidebar-activity-content {
-    font-size: 12px;
+    font-size: 13px;
     color: var(--text-dim);
   }
 </style>
