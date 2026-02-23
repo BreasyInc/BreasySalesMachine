@@ -242,6 +242,7 @@ app.get('/lead/:id', (req, res) => res.render('lead-detail', { leadId: req.param
 app.get('/settings', (req, res) => res.render('settings'));
 app.get('/import', (req, res) => res.render('import'));
 app.get('/scrape', (req, res) => res.render('scrape'));
+app.get('/research', (req, res) => res.render('research'));
 app.get('/sms-inbox', (req, res) => res.render('sms-inbox'));
 app.get('/email-inbox', (req, res) => res.render('email-inbox', { sendgridFromEmail: config.sendgrid.fromEmail }));
 app.get('/call-log', (req, res) => res.render('call-log'));

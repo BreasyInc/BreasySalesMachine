@@ -1,0 +1,618 @@
+<%- include('partials/header') %>
+
+<div class="page-header">
+  <h1>Lead Research</h1>
+  <div class="btn-group" style="align-items:center;">
+    <span id="runStatus" style="font-size:13px;color:var(--text-dim);"></span>
+    <button class="btn btn-primary btn-sm" id="btnStartResearch" onclick="startBulkResearch()" style="background:rgba(139,92,246,0.9);border-color:#a78bfa;">
+      Start Bulk Research
+    </button>
+  </div>
+</div>
+
+<!-- Data Coverage Stats -->
+<div class="leads-stats-row" id="coverageStats">
+  <div class="leads-stat-card" style="background:var(--bg-card);border-radius:var(--radius,12px);box-shadow:var(--shadow-sm);padding:16px;">
+    <div class="leads-stat-value" id="statNeedsResearch" style="color:var(--yellow)">--</div>
+    <div class="leads-stat-label" style="font-size:13px;">Needs Research</div>
+  </div>
+  <div class="leads-stat-card" style="background:var(--bg-card);border-radius:var(--radius,12px);box-shadow:var(--shadow-sm);padding:16px;">
+    <div class="leads-stat-value" id="statFullyEnriched" style="color:var(--green)">--</div>
+    <div class="leads-stat-label" style="font-size:13px;">Fully Enriched</div>
+  </div>
+  <div class="leads-stat-card" style="background:var(--bg-card);border-radius:var(--radius,12px);box-shadow:var(--shadow-sm);padding:16px;">
+    <div class="leads-stat-value" id="statHasWebsite" style="color:var(--accent,#3b82f6)">--</div>
+    <div class="leads-stat-label" style="font-size:13px;">Have Website</div>
+  </div>
+  <div class="leads-stat-card" style="background:var(--bg-card);border-radius:var(--radius,12px);box-shadow:var(--shadow-sm);padding:16px;">
+    <div class="leads-stat-value" id="statHasEmail" style="color:#a78bfa">--</div>
+    <div class="leads-stat-label" style="font-size:13px;">Have Email</div>
+  </div>
+  <div class="leads-stat-card" style="background:var(--bg-card);border-radius:var(--radius,12px);box-shadow:var(--shadow-sm);padding:16px;">
+    <div class="leads-stat-value" id="statHasRating" style="color:var(--yellow)">--</div>
+    <div class="leads-stat-label" style="font-size:13px;">Have Rating</div>
+  </div>
+  <div class="leads-stat-card" style="background:var(--bg-card);border-radius:var(--radius,12px);box-shadow:var(--shadow-sm);padding:16px;">
+    <div class="leads-stat-value" id="statHasPhone" style="color:var(--green)">--</div>
+    <div class="leads-stat-label" style="font-size:13px;">Have Phone</div>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px;">
+
+  <!-- Left Column: Bulk Research Controls + Progress -->
+  <div>
+    <!-- Bulk Research Settings -->
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-header">
+        <h3 style="font-size:16px;font-weight:600;">Bulk Research Settings</h3>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:4px 0;">
+        <div class="form-group">
+          <label style="font-size:13px;">Max Completeness Threshold</label>
+          <select id="resMaxCompleteness" style="width:100%;">
+            <option value="30">Below 30%</option>
+            <option value="50" selected>Below 50%</option>
+            <option value="70">Below 70%</option>
+            <option value="80">Below 80%</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label style="font-size:13px;">Batch Size</label>
+          <select id="resBatchSize" style="width:100%;">
+            <option value="50">50 leads</option>
+            <option value="100">100 leads</option>
+            <option value="200" selected>200 leads</option>
+            <option value="500">500 leads</option>
+            <option value="1000">1000 leads</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label style="font-size:13px;">Delay Between Leads</label>
+          <select id="resDelay" style="width:100%;">
+            <option value="1000">1 second</option>
+            <option value="2000" selected>2 seconds</option>
+            <option value="3000">3 seconds</option>
+            <option value="5000">5 seconds</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label style="font-size:13px;">Campaign</label>
+          <select id="resCampaign" style="width:100%;"></select>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--text-dim);margin-top:8px;">
+        Pipeline: Google Maps &#8594; Yelp &#8594; Yellow Pages &#8594; Website Scrape &#8594; Phone Check &#8594; Score &#8594; Company Match
+      </div>
+    </div>
+
+    <!-- Progress Panel -->
+    <div class="card" id="progressPanel" style="display:none;">
+      <div class="card-header" style="margin-bottom:12px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div id="progressSpinner">
+            <svg width="24" height="24" viewBox="0 0 48 48" style="animation:scrape-spin 1s linear infinite;">
+              <circle cx="24" cy="24" r="20" fill="none" stroke="var(--border,#444)" stroke-width="4"/>
+              <circle cx="24" cy="24" r="20" fill="none" stroke="#a78bfa" stroke-width="4" stroke-dasharray="80 50" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div>
+            <h3 id="progressTitle" style="font-size:16px;font-weight:600;">Researching Leads</h3>
+            <div id="progressSubtitle" style="color:var(--text-dim);font-size:12px;">Starting...</div>
+          </div>
+        </div>
+        <button id="cancelBtn" class="btn btn-outline btn-sm" style="color:var(--red);border-color:var(--red);" onclick="cancelResearch()">Cancel</button>
+      </div>
+      <div style="background:var(--bg-main,#111);border-radius:8px;height:8px;overflow:hidden;margin-bottom:16px;">
+        <div id="progressBar" style="height:100%;background:#a78bfa;border-radius:8px;width:0%;transition:width 0.4s ease;"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin-bottom:16px;">
+        <div style="text-align:center;padding:10px;background:var(--bg-main,#111);border-radius:8px;">
+          <div id="pStatEnriched" style="font-size:22px;font-weight:700;color:var(--green,#22c55e);">0</div>
+          <div style="font-size:11px;color:var(--text-dim);">Enriched</div>
+        </div>
+        <div style="text-align:center;padding:10px;background:var(--bg-main,#111);border-radius:8px;">
+          <div id="pStatEmails" style="font-size:22px;font-weight:700;color:#a78bfa;">0</div>
+          <div style="font-size:11px;color:var(--text-dim);">Emails</div>
+        </div>
+        <div style="text-align:center;padding:10px;background:var(--bg-main,#111);border-radius:8px;">
+          <div id="pStatWebsites" style="font-size:22px;font-weight:700;color:var(--accent,#3b82f6);">0</div>
+          <div style="font-size:11px;color:var(--text-dim);">Websites</div>
+        </div>
+        <div style="text-align:center;padding:10px;background:var(--bg-main,#111);border-radius:8px;">
+          <div id="pStatFailed" style="font-size:22px;font-weight:700;color:var(--red,#ef4444);">0</div>
+          <div style="font-size:11px;color:var(--text-dim);">Failed</div>
+        </div>
+      </div>
+      <div id="progressLog" style="max-height:240px;overflow-y:auto;font-size:12px;color:var(--text-dim);border:1px solid var(--border,#333);border-radius:8px;padding:10px;"></div>
+    </div>
+
+    <!-- Enrichment Sources -->
+    <div class="card" id="sourcesCard" style="margin-top:20px;">
+      <div class="card-header"><h3 style="font-size:16px;font-weight:600;">Enrichment Sources</h3></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;" id="sourceBars"></div>
+    </div>
+  </div>
+
+  <!-- Right Column: Single Lead Research + Activity -->
+  <div>
+    <!-- Single Lead Research -->
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-header"><h3 style="font-size:16px;font-weight:600;">Research Single Lead</h3></div>
+      <div class="form-group" style="margin-bottom:12px;">
+        <label style="font-size:13px;">Search by Company Name or Lead ID</label>
+        <div style="display:flex;gap:8px;">
+          <input type="text" id="singleLeadSearch" placeholder="e.g. Acme Corp or #1234" style="flex:1;" onkeydown="if(event.key==='Enter')searchLeadForResearch()">
+          <button class="btn btn-outline btn-sm" onclick="searchLeadForResearch()">Search</button>
+        </div>
+      </div>
+      <div id="singleLeadResult" style="display:none;">
+        <div style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:12px;" id="singleLeadInfo"></div>
+        <button class="btn btn-primary btn-sm" id="btnResearchSingle" onclick="researchSingleLead()" style="background:rgba(139,92,246,0.9);border-color:#a78bfa;width:100%;">
+          Research This Lead
+        </button>
+        <div id="singleLeadProgress" style="display:none;margin-top:12px;padding:12px;background:var(--bg-main);border-radius:8px;font-size:13px;"></div>
+      </div>
+    </div>
+
+    <!-- Quality Grade Distribution -->
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-header"><h3 style="font-size:16px;font-weight:600;">Quality Grades</h3></div>
+      <div id="gradeDistribution" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+    </div>
+
+    <!-- Recent Research Activity -->
+    <div class="card">
+      <div class="card-header"><h3 style="font-size:16px;font-weight:600;">Recent Research Activity</h3></div>
+      <div id="recentActivity" style="max-height:400px;overflow-y:auto;font-size:13px;"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+var pEnriched = 0, pEmails = 0, pWebsites = 0, pFailed = 0;
+var selectedLeadId = null;
+
+function clearElement(el) { while (el.firstChild) el.removeChild(el.firstChild); }
+
+function makeTextDiv(text, style) {
+  var d = document.createElement('div');
+  d.textContent = text;
+  if (style) d.style.cssText = style;
+  return d;
+}
+
+// Load stats on page load
+async function loadResearchStats() {
+  try {
+    var res = await fetch('/api/enrichment/research-stats');
+    var d = await res.json();
+
+    document.getElementById('statNeedsResearch').textContent = d.needsResearch.toLocaleString();
+    document.getElementById('statFullyEnriched').textContent = d.fullyEnriched.toLocaleString();
+    document.getElementById('statHasWebsite').textContent = d.hasWebsite.toLocaleString();
+    document.getElementById('statHasEmail').textContent = d.hasEmail.toLocaleString();
+    document.getElementById('statHasRating').textContent = d.hasRating.toLocaleString();
+    document.getElementById('statHasPhone').textContent = d.hasPhone.toLocaleString();
+
+    // Source bars
+    var sources = d.sourceCounts;
+    var maxSource = Math.max(sources.google_maps, sources.yelp, sources.yellow_pages, sources.website_scrape, 1);
+    var sourceBars = document.getElementById('sourceBars');
+    clearElement(sourceBars);
+    var sourceNames = { google_maps: 'Google Maps', yelp: 'Yelp', yellow_pages: 'Yellow Pages', website_scrape: 'Website Scrape' };
+    var sourceColors = { google_maps: '#4285f4', yelp: '#d32323', yellow_pages: '#ffd700', website_scrape: '#22c55e' };
+    Object.keys(sourceNames).forEach(function(key) {
+      var el = document.createElement('div');
+      el.style.cssText = 'padding:10px;background:var(--bg-main);border-radius:8px;';
+      el.appendChild(makeTextDiv(sourceNames[key], 'font-size:12px;color:var(--text-dim);margin-bottom:4px;'));
+      el.appendChild(makeTextDiv((sources[key] || 0).toLocaleString(), 'font-size:18px;font-weight:700;margin-bottom:6px;'));
+      var barBg = document.createElement('div');
+      barBg.style.cssText = 'height:4px;background:var(--border);border-radius:4px;overflow:hidden;';
+      var barFill = document.createElement('div');
+      barFill.style.cssText = 'height:100%;border-radius:4px;transition:width 0.6s ease;width:' + Math.round((sources[key] / maxSource) * 100) + '%;background:' + sourceColors[key] + ';';
+      barBg.appendChild(barFill);
+      el.appendChild(barBg);
+      sourceBars.appendChild(el);
+    });
+
+    // Grade distribution
+    var gradeEl = document.getElementById('gradeDistribution');
+    clearElement(gradeEl);
+    var gradeColors = { A: '#22c55e', B: '#84cc16', C: '#eab308', D: '#f97316', F: '#ef4444' };
+    (d.grades || []).forEach(function(g) {
+      var chip = document.createElement('div');
+      chip.style.cssText = 'text-align:center;padding:10px 16px;background:var(--bg-main);border-radius:8px;min-width:60px;';
+      var letter = document.createElement('div');
+      letter.style.cssText = 'font-size:20px;font-weight:800;color:' + (gradeColors[g.grade] || 'var(--text)') + ';';
+      letter.textContent = g.grade;
+      var count = document.createElement('div');
+      count.style.cssText = 'font-size:12px;color:var(--text-dim);margin-top:2px;';
+      count.textContent = g.count.toLocaleString();
+      chip.appendChild(letter);
+      chip.appendChild(count);
+      gradeEl.appendChild(chip);
+    });
+
+    // Recent activity
+    var actEl = document.getElementById('recentActivity');
+    clearElement(actEl);
+    if (!d.recentActivity || d.recentActivity.length === 0) {
+      actEl.appendChild(makeTextDiv('No research activity yet', 'color:var(--text-dim);padding:16px;text-align:center;'));
+    } else {
+      d.recentActivity.forEach(function(a) {
+        var row = document.createElement('div');
+        row.style.cssText = 'padding:8px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;';
+        var left = document.createElement('div');
+        var nameSpan = document.createElement('span');
+        nameSpan.style.cssText = 'font-weight:500;';
+        nameSpan.textContent = a.company_name || ('Lead #' + a.lead_id);
+        var contentSpan = document.createElement('div');
+        contentSpan.style.cssText = 'font-size:12px;color:var(--text-dim);margin-top:2px;';
+        contentSpan.textContent = (a.content || '').replace('Research agent: ', '');
+        left.appendChild(nameSpan);
+        left.appendChild(contentSpan);
+        var timeSpan = document.createElement('span');
+        timeSpan.style.cssText = 'font-size:11px;color:var(--text-dim);white-space:nowrap;margin-left:12px;';
+        timeSpan.textContent = formatTimeAgo(a.created_at);
+        row.appendChild(left);
+        row.appendChild(timeSpan);
+        actEl.appendChild(row);
+      });
+    }
+
+    // If a run is already in progress, show progress panel
+    if (d.currentRun) {
+      showProgressPanel(d.currentRun);
+      connectSSE();
+    }
+  } catch (err) {
+    console.error('Failed to load research stats:', err);
+  }
+}
+
+function formatTimeAgo(dateStr) {
+  var d = new Date(dateStr);
+  var now = new Date();
+  var diff = Math.floor((now - d) / 1000);
+  if (diff < 60) return diff + 's ago';
+  if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
+  if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
+  return Math.floor(diff / 86400) + 'd ago';
+}
+
+// Load campaigns for dropdown
+async function loadCampaigns() {
+  try {
+    var res = await fetch('/api/dashboard/campaigns');
+    var data = await res.json();
+    var sel = document.getElementById('resCampaign');
+    (data.campaigns || []).forEach(function(c) {
+      var opt = document.createElement('option');
+      opt.value = c.id;
+      opt.textContent = c.name;
+      sel.appendChild(opt);
+    });
+  } catch (e) {}
+}
+
+// Bulk Research
+function showProgressPanel(run) {
+  document.getElementById('progressPanel').style.display = 'block';
+  document.getElementById('btnStartResearch').disabled = true;
+  document.getElementById('btnStartResearch').textContent = 'Running...';
+  if (run) {
+    pEnriched = run.updated || 0;
+    pFailed = run.failed || 0;
+    var pct = run.total > 0 ? Math.round((run.completed / run.total) * 100) : 0;
+    document.getElementById('progressBar').style.width = pct + '%';
+    document.getElementById('progressSubtitle').textContent = run.completed + ' of ' + run.total + ' leads (' + pct + '%)';
+    document.getElementById('pStatEnriched').textContent = pEnriched;
+    document.getElementById('pStatFailed').textContent = pFailed;
+    if (run.fieldsFound) {
+      pEmails = run.fieldsFound.email || 0;
+      pWebsites = run.fieldsFound.website || 0;
+      document.getElementById('pStatEmails').textContent = pEmails;
+      document.getElementById('pStatWebsites').textContent = pWebsites;
+    }
+  }
+}
+
+var evtSource = null;
+
+function connectSSE() {
+  if (evtSource) evtSource.close();
+  evtSource = new EventSource('/api/enrichment/bulk-research/status');
+
+  evtSource.onmessage = function(event) {
+    var d = JSON.parse(event.data);
+    handleProgressEvent(d);
+  };
+
+  evtSource.onerror = function() {
+    evtSource.close();
+    evtSource = null;
+  };
+}
+
+function handleProgressEvent(d) {
+  if (d.type === 'progress') {
+    var pct = d.total > 0 ? Math.round((d.completed / d.total) * 100) : 0;
+    document.getElementById('progressBar').style.width = pct + '%';
+    document.getElementById('progressSubtitle').textContent = d.completed + ' of ' + d.total + ' leads (' + pct + '%)';
+
+    if (d.status === 'ok' && d.updatedFields && d.updatedFields.length > 0) {
+      pEnriched++;
+      if (d.updatedFields.includes('email')) pEmails++;
+      if (d.updatedFields.includes('website')) pWebsites++;
+    } else if (d.status === 'error') {
+      pFailed++;
+    }
+
+    document.getElementById('pStatEnriched').textContent = pEnriched;
+    document.getElementById('pStatEmails').textContent = pEmails;
+    document.getElementById('pStatWebsites').textContent = pWebsites;
+    document.getElementById('pStatFailed').textContent = pFailed;
+
+    // Log entry using safe DOM methods
+    var log = document.getElementById('progressLog');
+    var entry = document.createElement('div');
+    entry.style.cssText = 'padding:2px 0;';
+    var icon = document.createElement('span');
+    if (d.status === 'error') {
+      icon.style.color = 'var(--red)';
+      icon.textContent = '\u2717 ';
+      entry.appendChild(icon);
+      entry.appendChild(document.createTextNode('Lead #' + d.leadId + ' \u2014 ' + (d.error || 'error')));
+    } else if (d.status === 'skipped') {
+      icon.style.color = 'var(--text-dim)';
+      icon.textContent = '\u2014 ';
+      entry.appendChild(icon);
+      entry.appendChild(document.createTextNode('Lead #' + d.leadId + ' \u2014 already enriched'));
+    } else if (d.updatedFields && d.updatedFields.length > 0) {
+      icon.style.color = 'var(--green)';
+      icon.textContent = '\u2713 ';
+      entry.appendChild(icon);
+      entry.appendChild(document.createTextNode('Lead #' + d.leadId + ' \u2014 found ' + d.updatedFields.join(', ')));
+    } else {
+      icon.style.color = 'var(--text-dim)';
+      icon.textContent = '\u2022 ';
+      entry.appendChild(icon);
+      entry.appendChild(document.createTextNode('Lead #' + d.leadId + ' \u2014 no new data'));
+    }
+    log.appendChild(entry);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  if (d.type === 'done') {
+    document.getElementById('progressTitle').textContent = 'Research Complete';
+    document.getElementById('progressSubtitle').textContent = d.completed + ' leads processed, ' + (d.updated || pEnriched) + ' enriched';
+    document.getElementById('progressBar').style.width = '100%';
+    document.getElementById('progressBar').style.background = 'var(--green,#22c55e)';
+    var spinner = document.getElementById('progressSpinner');
+    clearElement(spinner);
+    spinner.appendChild(makeTextDiv('\u2713', 'font-size:24px;color:var(--green);'));
+    document.getElementById('cancelBtn').style.display = 'none';
+    document.getElementById('btnStartResearch').disabled = false;
+    document.getElementById('btnStartResearch').textContent = 'Start Bulk Research';
+    if (evtSource) { evtSource.close(); evtSource = null; }
+    setTimeout(loadResearchStats, 1000);
+  }
+
+  if (d.type === 'reconnect') {
+    showProgressPanel(d);
+  }
+}
+
+async function startBulkResearch() {
+  if (!confirm('Start researching leads?\nThis searches Google Maps, Yelp, Yellow Pages, and scrapes websites.')) return;
+
+  var maxCompleteness = parseInt(document.getElementById('resMaxCompleteness').value);
+  var limit = parseInt(document.getElementById('resBatchSize').value);
+  var delayMs = parseInt(document.getElementById('resDelay').value);
+  var campaignId = parseInt(document.getElementById('resCampaign').value) || 1;
+
+  pEnriched = 0; pEmails = 0; pWebsites = 0; pFailed = 0;
+
+  try {
+    var res = await fetch('/api/enrichment/bulk-research', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ maxCompleteness: maxCompleteness, limit: limit, delayMs: delayMs, campaignId: campaignId })
+    });
+    var data = await res.json();
+
+    if (!data.success) {
+      alert(data.error || 'Failed to start research');
+      return;
+    }
+
+    if (data.total === 0) {
+      alert(data.message || 'All leads are already enriched');
+      return;
+    }
+
+    showProgressPanel({ total: data.total, completed: 0, updated: 0, failed: 0 });
+    clearElement(document.getElementById('progressLog'));
+    document.getElementById('progressTitle').textContent = 'Researching Leads';
+    connectSSE();
+  } catch (err) {
+    alert('Research failed: ' + err.message);
+  }
+}
+
+async function cancelResearch() {
+  await fetch('/api/enrichment/bulk-research/cancel', { method: 'POST' });
+  document.getElementById('cancelBtn').textContent = 'Cancelling...';
+  document.getElementById('cancelBtn').disabled = true;
+}
+
+// Single Lead Research
+async function searchLeadForResearch() {
+  var q = document.getElementById('singleLeadSearch').value.trim();
+  if (!q) return;
+
+  var resultEl = document.getElementById('singleLeadResult');
+  var infoEl = document.getElementById('singleLeadInfo');
+
+  var url;
+  if (q.startsWith('#')) {
+    url = '/api/leads/' + encodeURIComponent(q.substring(1));
+  } else if (/^\d+$/.test(q)) {
+    url = '/api/leads/' + encodeURIComponent(q);
+  } else {
+    url = '/api/leads?search=' + encodeURIComponent(q) + '&limit=1';
+  }
+
+  try {
+    var res = await fetch(url);
+    var data = await res.json();
+    var lead = null;
+
+    if (data.leads && data.leads.length > 0) {
+      lead = data.leads[0];
+    } else if (data.id) {
+      lead = data;
+    }
+
+    clearElement(infoEl);
+
+    if (!lead) {
+      infoEl.appendChild(makeTextDiv('No lead found', 'color:var(--text-dim);text-align:center;padding:8px;'));
+      resultEl.style.display = 'block';
+      document.getElementById('btnResearchSingle').style.display = 'none';
+      return;
+    }
+
+    selectedLeadId = lead.id;
+
+    var header = document.createElement('div');
+    header.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;';
+    var name = document.createElement('div');
+    name.style.cssText = 'font-weight:600;font-size:15px;';
+    name.textContent = lead.company_name || ('Lead #' + lead.id);
+    var idBadge = document.createElement('span');
+    idBadge.style.cssText = 'font-size:11px;color:var(--text-dim);background:var(--bg-main);padding:2px 8px;border-radius:4px;';
+    idBadge.textContent = '#' + lead.id;
+    header.appendChild(name);
+    header.appendChild(idBadge);
+    infoEl.appendChild(header);
+
+    var fields = [
+      ['Phone', lead.phone], ['Email', lead.email], ['Website', lead.website],
+      ['Rating', lead.rating ? lead.rating + ' (' + (lead.review_count || 0) + ' reviews)' : ''],
+      ['Industry', lead.industry], ['Score', lead.quality_score],
+      ['Grade', lead.qualification_grade], ['Completeness', lead.data_completeness ? lead.data_completeness + '%' : ''],
+      ['Sources', lead.enrichment_sources]
+    ];
+
+    var grid = document.createElement('div');
+    grid.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:12px;';
+    fields.forEach(function(f) {
+      var row = document.createElement('div');
+      row.style.cssText = 'display:flex;gap:6px;padding:2px 0;';
+      var lbl = document.createElement('span');
+      lbl.style.cssText = 'color:var(--text-dim);min-width:80px;';
+      lbl.textContent = f[0] + ':';
+      var val = document.createElement('span');
+      val.style.fontWeight = '500';
+      if (f[1]) {
+        val.textContent = String(f[1]);
+        val.style.color = 'var(--text)';
+      } else {
+        val.textContent = 'Missing';
+        val.style.color = 'var(--red)';
+      }
+      row.appendChild(lbl);
+      row.appendChild(val);
+      grid.appendChild(row);
+    });
+    infoEl.appendChild(grid);
+
+    document.getElementById('btnResearchSingle').style.display = 'block';
+    document.getElementById('singleLeadProgress').style.display = 'none';
+    resultEl.style.display = 'block';
+  } catch (err) {
+    clearElement(infoEl);
+    infoEl.appendChild(makeTextDiv('Error: ' + err.message, 'color:var(--red);padding:8px;'));
+    resultEl.style.display = 'block';
+  }
+}
+
+async function researchSingleLead() {
+  if (!selectedLeadId) return;
+
+  var btn = document.getElementById('btnResearchSingle');
+  var prog = document.getElementById('singleLeadProgress');
+  btn.disabled = true;
+  btn.textContent = 'Researching...';
+  prog.style.display = 'block';
+  clearElement(prog);
+  prog.appendChild(makeTextDiv('Running 8-step enrichment pipeline...', 'color:var(--text-dim);'));
+
+  try {
+    var res = await fetch('/api/enrichment/research-lead/' + selectedLeadId, { method: 'POST' });
+    var data = await res.json();
+
+    clearElement(prog);
+
+    if (data.error) {
+      prog.appendChild(makeTextDiv('Error: ' + data.error, 'color:var(--red);'));
+    } else {
+      var r = data.result;
+
+      if (r.skipped) {
+        prog.appendChild(makeTextDiv('Lead already fully enriched \u2014 skipped', 'color:var(--text-dim);'));
+      } else if (r.updatedFields && r.updatedFields.length > 0) {
+        prog.appendChild(makeTextDiv('\u2713 Found ' + r.updatedFields.length + ' new field(s): ' + r.updatedFields.join(', '), 'color:var(--green);font-weight:600;margin-bottom:6px;'));
+
+        Object.keys(r.steps).forEach(function(step) {
+          var s = r.steps[step];
+          var stepEl = document.createElement('div');
+          stepEl.style.cssText = 'font-size:11px;color:var(--text-dim);padding:1px 0;';
+          if (s.error) {
+            stepEl.textContent = '\u2717 ' + step + ': ' + s.error;
+            stepEl.style.color = 'var(--red)';
+          } else if (s.found === false) {
+            stepEl.textContent = '\u2014 ' + step + ': no results';
+          } else if (s.found === true) {
+            stepEl.textContent = '\u2713 ' + step + ': found data';
+            stepEl.style.color = 'var(--green)';
+          } else if (s.score) {
+            stepEl.textContent = '\u2713 Score: ' + s.score + ' / Grade: ' + s.grade + ' / ' + s.completeness + '%';
+            stepEl.style.color = 'var(--green)';
+          } else if (s.type) {
+            stepEl.textContent = '\u2713 Phone: ' + s.type;
+          } else if (s.live !== undefined) {
+            stepEl.textContent = s.live ? '\u2713 Website: live' : '\u2717 Website: dead';
+            stepEl.style.color = s.live ? 'var(--green)' : 'var(--red)';
+          } else if (s.name) {
+            stepEl.textContent = '\u2713 Company: ' + s.name;
+          }
+          if (stepEl.textContent) prog.appendChild(stepEl);
+        });
+      } else {
+        prog.appendChild(makeTextDiv('No new data found from any source', 'color:var(--text-dim);'));
+      }
+
+      // Refresh the lead info
+      document.getElementById('singleLeadSearch').value = '#' + selectedLeadId;
+      searchLeadForResearch();
+    }
+  } catch (err) {
+    clearElement(prog);
+    prog.appendChild(makeTextDiv('Error: ' + err.message, 'color:var(--red);'));
+  }
+
+  btn.disabled = false;
+  btn.textContent = 'Research This Lead';
+}
+
+// Init
+loadResearchStats();
+loadCampaigns();
+</script>
+
+<style>@keyframes scrape-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }</style>
+
+<%- include('partials/footer') %>

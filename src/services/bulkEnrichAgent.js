@@ -367,6 +367,7 @@ function cancelRun() {
 
 module.exports = {
   runBulkEnrichment,
+  enrichSingleLead,
   getRunStatus,
   cancelRun,
 };

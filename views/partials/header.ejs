@@ -57,6 +57,7 @@
           <a href="/companies" class="nav-link" data-page="companies">Companies</a>
           <a href="/import" class="nav-link" data-page="import">Import</a>
           <a href="/scrape" class="nav-link" data-page="scrape">Scrape Leads</a>
+          <a href="/research" class="nav-link" data-page="research">Research Leads</a>
         </div>
       </div>
 
@@ -149,7 +150,8 @@
       if (link.getAttribute('href') === path ||
           (path.startsWith('/lead/') && link.getAttribute('data-page') === 'leads') ||
           (path.startsWith('/company/') && link.getAttribute('data-page') === 'companies') ||
-          (path.startsWith('/ad-campaigns') && link.getAttribute('data-page') === 'ad-campaigns')) {
+          (path.startsWith('/ad-campaigns') && link.getAttribute('data-page') === 'ad-campaigns') ||
+          (path === '/research' && link.getAttribute('data-page') === 'research')) {
         link.classList.add('active');
         // Expand parent section if collapsed
         var section = link.closest('.nav-section');

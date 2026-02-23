@@ -664,6 +664,7 @@ router.get('/bulk-research/status', (req, res) => {
 });
 
 router.post('/bulk-research', async (req, res) => {
+  const db = require('../database/db');
   const { runBulkEnrichment, getRunStatus } = require('../services/bulkEnrichAgent');
 
   if (getRunStatus()) {
@@ -719,6 +720,79 @@ router.post('/bulk-research/cancel', (req, res) => {
   const { cancelRun } = require('../services/bulkEnrichAgent');
   cancelRun();
   res.json({ success: true, message: 'Cancel requested' });
+});
+
+// ---------------------------------------------------------------------------
+// Research Stats — overview for the research page
+// ---------------------------------------------------------------------------
+router.get('/research-stats', (req, res) => {
+  const db = require('../database/db');
+
+  const total = db.prepare('SELECT COUNT(*) as c FROM leads').get().c;
+  const needsResearch = db.prepare(`
+    SELECT COUNT(*) as c FROM leads
+    WHERE status NOT IN ('do_not_call', 'bad_data', 'skipped', 'duplicate')
+      AND (data_completeness < 50 OR data_completeness IS NULL OR data_completeness = 0)
+  `).get().c;
+  const fullyEnriched = db.prepare(`
+    SELECT COUNT(*) as c FROM leads WHERE data_completeness >= 80
+  `).get().c;
+  const hasWebsite = db.prepare("SELECT COUNT(*) as c FROM leads WHERE website IS NOT NULL AND website != ''").get().c;
+  const hasEmail = db.prepare("SELECT COUNT(*) as c FROM leads WHERE email IS NOT NULL AND email != ''").get().c;
+  const hasRating = db.prepare('SELECT COUNT(*) as c FROM leads WHERE rating > 0').get().c;
+  const hasPhone = db.prepare("SELECT COUNT(*) as c FROM leads WHERE phone IS NOT NULL AND phone != ''").get().c;
+
+  // Enrichment source breakdown
+  const sourceCounts = {
+    google_maps: db.prepare("SELECT COUNT(*) as c FROM leads WHERE enrichment_sources LIKE '%google_maps%'").get().c,
+    yelp: db.prepare("SELECT COUNT(*) as c FROM leads WHERE enrichment_sources LIKE '%yelp%'").get().c,
+    yellow_pages: db.prepare("SELECT COUNT(*) as c FROM leads WHERE enrichment_sources LIKE '%yellow_pages%'").get().c,
+    website_scrape: db.prepare("SELECT COUNT(*) as c FROM leads WHERE enrichment_sources LIKE '%website_scrape%'").get().c,
+  };
+
+  // Recent enrichment activity
+  const recentActivity = db.prepare(`
+    SELECT a.lead_id, a.content, a.created_at, l.company_name
+    FROM activities a
+    JOIN leads l ON l.id = a.lead_id
+    WHERE a.content LIKE '%Research agent%'
+    ORDER BY a.created_at DESC LIMIT 20
+  `).all();
+
+  // Grade distribution
+  const grades = db.prepare(`
+    SELECT qualification_grade as grade, COUNT(*) as count
+    FROM leads WHERE qualification_grade IS NOT NULL AND qualification_grade != ''
+    GROUP BY qualification_grade ORDER BY qualification_grade
+  `).all();
+
+  const { getRunStatus } = require('../services/bulkEnrichAgent');
+
+  res.json({
+    total, needsResearch, fullyEnriched,
+    hasWebsite, hasEmail, hasRating, hasPhone,
+    sourceCounts, recentActivity, grades,
+    currentRun: getRunStatus(),
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Single Lead Research — enrich one lead by ID
+// ---------------------------------------------------------------------------
+router.post('/research-lead/:id', async (req, res) => {
+  try {
+    const { enrichSingleLead } = require('../services/bulkEnrichAgent');
+    const leadId = parseInt(req.params.id);
+    if (!leadId) return res.status(400).json({ error: 'Invalid lead ID' });
+
+    const result = await enrichSingleLead(leadId);
+    const Lead = require('../models/Lead');
+    const lead = Lead.findById(leadId);
+
+    res.json({ success: true, result, lead });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 module.exports = router;
