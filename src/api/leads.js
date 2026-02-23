@@ -981,7 +981,7 @@ router.post('/import-csv', (req, res) => {
             if (dupLead) {
               Lead.update(dupLead.id, { status: 'duplicate', sequence_status: 'stopped' });
             }
-          } catch (e) { /* ignore if insert fails */ }
+          } catch (e) { console.log('[IMPORT-DUP] Failed to create duplicate:', e.message); }
           continue;
         }
 
