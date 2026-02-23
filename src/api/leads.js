@@ -881,6 +881,7 @@ router.post('/import-csv', (req, res) => {
     let errors = 0;
     const errorDetails = [];
     const duplicateDetails = [];
+    const rejectedDetails = [];
     const rejectionReasons = {};
     const gradeDistribution = { A: 0, B: 0, C: 0, D: 0, F: 0 };
 
@@ -966,6 +967,19 @@ router.post('/import-csv', (req, res) => {
             rejected++;
             const reason = validation.rejected_reason;
             rejectionReasons[reason] = (rejectionReasons[reason] || 0) + 1;
+            rejectedDetails.push({
+              company_name: companyName,
+              phone,
+              email,
+              first_name: firstName,
+              last_name: lastName,
+              city,
+              state,
+              address,
+              service_type: serviceType,
+              industry,
+              reason,
+            });
             continue;
           }
         }
@@ -1062,8 +1076,9 @@ router.post('/import-csv', (req, res) => {
         rejected,
         errors,
         rejection_reasons: rejectionReasons,
-        error_details: errorDetails.slice(0, 10),
-        duplicate_details: duplicateDetails.slice(0, 20), // Show first 20 duplicates with links
+        error_details: errorDetails,
+        duplicate_details: duplicateDetails,
+        rejected_details: rejectedDetails,
         grade_distribution: gradeDistribution,
       },
     });
