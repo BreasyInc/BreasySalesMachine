@@ -946,6 +946,45 @@ router.post('/import-csv', (req, res) => {
           continue;
         }
 
+        // Dedup check — run BEFORE validation so all repeated rows are caught
+        const existingByPhone = phone ? Lead.findByPhone(phone) : null;
+        const existingByEmail = email ? Lead.findByEmail(email) : null;
+        const existingLead = existingByPhone || existingByEmail;
+
+        if (existingLead) {
+          duplicates++;
+          duplicateDetails.push({
+            company_name: companyName,
+            phone,
+            email,
+            matched_field: existingByPhone ? 'phone' : 'email',
+            existing_lead: {
+              id: existingLead.id,
+              unique_id: existingLead.unique_id,
+              company_name: existingLead.company_name,
+              phone: existingLead.phone,
+              email: existingLead.email,
+              view_url: `/leads/${existingLead.id}`,
+            },
+          });
+          // Persist duplicate row in DB so it appears on the Leads page Duplicates tab
+          try {
+            const matchedField = existingByPhone ? 'phone' : 'email';
+            const dupLead = Lead.create({
+              first_name: firstName, last_name: lastName, email, phone,
+              company_name: companyName, city, state, address,
+              service_type: serviceType, industry, source: source,
+              campaign_id: campaignId,
+              notes: `Duplicate: matched existing lead #${existingLead.id} by ${matchedField}`,
+              tags: 'import_duplicate',
+            });
+            if (dupLead) {
+              Lead.update(dupLead.id, { status: 'duplicate', sequence_status: 'stopped' });
+            }
+          } catch (e) { /* ignore if insert fails */ }
+          continue;
+        }
+
         // Lead quality filter (campaign-configurable niche)
         let validation = null;
         if (!skipValidation) {
@@ -980,75 +1019,22 @@ router.post('/import-csv', (req, res) => {
               industry,
               reason,
             });
-            // Persist skipped lead in DB so it appears on the Leads page Skipped tab
-            // But only if not already in DB (avoid duplicates on re-import)
+            // Persist skipped lead in DB
             try {
-              const existingSkipped = (phone ? Lead.findByPhone(phone) : null) || (email ? Lead.findByEmail(email) : null);
-              if (!existingSkipped) {
-                const skippedLead = Lead.create({
-                  first_name: firstName,
-                  last_name: lastName,
-                  email,
-                  phone,
-                  company_name: companyName,
-                  city,
-                  state,
-                  address,
-                  service_type: serviceType,
-                  industry,
-                  source: source,
-                  campaign_id: campaignId,
-                  notes: reason,
-                  tags: 'skipped',
-                });
-                if (skippedLead) {
-                  Lead.update(skippedLead.id, { status: 'skipped', sequence_status: 'stopped' });
-                }
+              const skippedLead = Lead.create({
+                first_name: firstName, last_name: lastName, email, phone,
+                company_name: companyName, city, state, address,
+                service_type: serviceType, industry, source: source,
+                campaign_id: campaignId, notes: reason, tags: 'skipped',
+              });
+              if (skippedLead) {
+                Lead.update(skippedLead.id, { status: 'skipped', sequence_status: 'stopped' });
               }
             } catch (e) {
               // Ignore if insert fails
             }
             continue;
           }
-        }
-
-        // Dedup check
-        const existingByPhone = phone ? Lead.findByPhone(phone) : null;
-        const existingByEmail = email ? Lead.findByEmail(email) : null;
-        const existingLead = existingByPhone || existingByEmail;
-
-        if (existingLead && existingLead.status !== 'skipped') {
-          duplicates++;
-          duplicateDetails.push({
-            company_name: companyName,
-            phone,
-            email,
-            matched_field: existingByPhone ? 'phone' : 'email',
-            existing_lead: {
-              id: existingLead.id,
-              unique_id: existingLead.unique_id,
-              company_name: existingLead.company_name,
-              phone: existingLead.phone,
-              email: existingLead.email,
-              view_url: `/leads/${existingLead.id}`,
-            },
-          });
-          // Persist duplicate row in DB so it appears on the Leads page Duplicates tab
-          try {
-            const matchedField = existingByPhone ? 'phone' : 'email';
-            const dupLead = Lead.create({
-              first_name: firstName, last_name: lastName, email, phone,
-              company_name: companyName, city, state, address,
-              service_type: serviceType, industry, source: source,
-              campaign_id: campaignId,
-              notes: `Duplicate: matched existing lead #${existingLead.id} by ${matchedField}`,
-              tags: 'import_duplicate',
-            });
-            if (dupLead) {
-              Lead.update(dupLead.id, { status: 'duplicate', sequence_status: 'stopped' });
-            }
-          } catch (e) { /* ignore if insert fails */ }
-          continue;
         }
 
         // Suppression check
