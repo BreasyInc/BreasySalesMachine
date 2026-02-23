@@ -98,8 +98,8 @@ function matchLeadToCompany(lead) {
       name: companyName,
       domain: domain || '',
       website: lead.website || (domain ? `https://${domain}` : ''),
-      phone: '',
-      email: '',
+      phone: lead.phone || '',
+      email: lead.email || '',
       address: lead.address || '',
       city: lead.city || '',
       state: lead.state || '',
@@ -109,6 +109,22 @@ function matchLeadToCompany(lead) {
       review_count: lead.review_count || 0,
     });
     console.log(`[COMPANY-MATCHER] Created company: "${company.name}" (${domain || 'no domain'})`);
+  }
+
+  // Sync lead data to company — fill any blank company fields from the lead
+  const companyUpdates = {};
+  if (!company.phone && lead.phone) companyUpdates.phone = lead.phone;
+  if (!company.email && lead.email) companyUpdates.email = lead.email;
+  if (!company.website && lead.website) companyUpdates.website = lead.website;
+  if (!company.address && lead.address) companyUpdates.address = lead.address;
+  if (!company.city && lead.city) companyUpdates.city = lead.city;
+  if (!company.state && lead.state) companyUpdates.state = lead.state;
+  if (!company.industry && lead.industry) companyUpdates.industry = lead.industry;
+  if ((!company.rating || company.rating === 0) && lead.rating > 0) companyUpdates.rating = lead.rating;
+  if ((!company.review_count || company.review_count === 0) && lead.review_count > 0) companyUpdates.review_count = lead.review_count;
+  if (!company.domain && domain) companyUpdates.domain = domain;
+  if (Object.keys(companyUpdates).length > 0) {
+    company = Company.update(company.id, companyUpdates);
   }
 
   // Link lead to company
@@ -156,9 +172,52 @@ function runBulkMatch() {
   };
 }
 
+/**
+ * Backfill company records from their linked leads.
+ * For each company, find the best lead data and fill blank company fields.
+ */
+function syncCompanyData() {
+  const companies = db.prepare('SELECT * FROM companies').all();
+  let updated = 0;
+
+  for (const company of companies) {
+    // Get the best lead for this company (highest data_completeness)
+    const bestLead = db.prepare(`
+      SELECT * FROM leads WHERE company_id = ?
+      ORDER BY data_completeness DESC, updated_at DESC LIMIT 1
+    `).get(company.id);
+
+    if (!bestLead) continue;
+
+    const updates = {};
+    if (!company.phone && bestLead.phone) updates.phone = bestLead.phone;
+    if (!company.email && bestLead.email) updates.email = bestLead.email;
+    if (!company.website && bestLead.website) updates.website = bestLead.website;
+    if (!company.address && bestLead.address) updates.address = bestLead.address;
+    if (!company.city && bestLead.city) updates.city = bestLead.city;
+    if (!company.state && bestLead.state) updates.state = bestLead.state;
+    if (!company.industry && bestLead.industry) updates.industry = bestLead.industry;
+    if ((!company.rating || company.rating === 0) && bestLead.rating > 0) updates.rating = bestLead.rating;
+    if ((!company.review_count || company.review_count === 0) && bestLead.review_count > 0) updates.review_count = bestLead.review_count;
+    if (!company.domain) {
+      const d = extractEmailDomain(bestLead.email) || extractWebsiteDomain(bestLead.website);
+      if (d) updates.domain = d;
+    }
+
+    if (Object.keys(updates).length > 0) {
+      Company.update(company.id, updates);
+      updated++;
+    }
+  }
+
+  console.log(`[COMPANY-MATCHER] Sync complete: ${updated} of ${companies.length} companies updated`);
+  return { total: companies.length, updated };
+}
+
 module.exports = {
   extractEmailDomain,
   extractWebsiteDomain,
   matchLeadToCompany,
   runBulkMatch,
+  syncCompanyData,
 };

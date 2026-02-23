@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Company = require('../models/Company');
-const { matchLeadToCompany, runBulkMatch } = require('../services/companyMatcher');
+const { matchLeadToCompany, runBulkMatch, syncCompanyData } = require('../services/companyMatcher');
 
 /**
  * GET /api/companies — List all companies
@@ -141,6 +141,14 @@ router.post('/:id/remove-lead', (req, res) => {
   Lead.update(lead.id, { company_id: null });
   Company.refreshLeadsCount(company.id);
   res.json({ success: true });
+});
+
+/**
+ * POST /api/companies/sync — Backfill company data from linked leads
+ */
+router.post('/sync', (req, res) => {
+  const result = syncCompanyData();
+  res.json({ success: true, ...result });
 });
 
 module.exports = router;
