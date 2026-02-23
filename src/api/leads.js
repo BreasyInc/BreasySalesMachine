@@ -1017,7 +1017,7 @@ router.post('/import-csv', (req, res) => {
         const existingByEmail = email ? Lead.findByEmail(email) : null;
         const existingLead = existingByPhone || existingByEmail;
 
-        if (existingLead) {
+        if (existingLead && existingLead.status !== 'skipped') {
           duplicates++;
           duplicateDetails.push({
             company_name: companyName,
@@ -1033,11 +1033,21 @@ router.post('/import-csv', (req, res) => {
               view_url: `/leads/${existingLead.id}`,
             },
           });
-          // Tag existing lead so it shows in the Duplicates tab
-          const currentTags = existingLead.tags || '';
-          if (!currentTags.includes('import_duplicate')) {
-            Lead.update(existingLead.id, { tags: currentTags ? `${currentTags},import_duplicate` : 'import_duplicate' });
-          }
+          // Persist duplicate row in DB so it appears on the Leads page Duplicates tab
+          try {
+            const matchedField = existingByPhone ? 'phone' : 'email';
+            const dupLead = Lead.create({
+              first_name: firstName, last_name: lastName, email, phone,
+              company_name: companyName, city, state, address,
+              service_type: serviceType, industry, source: source,
+              campaign_id: campaignId,
+              notes: `Duplicate: matched existing lead #${existingLead.id} by ${matchedField}`,
+              tags: 'import_duplicate',
+            });
+            if (dupLead) {
+              Lead.update(dupLead.id, { status: 'duplicate', sequence_status: 'stopped' });
+            }
+          } catch (e) { /* ignore if insert fails */ }
           continue;
         }
 

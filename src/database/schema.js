@@ -91,7 +91,7 @@ function createTables() {
       service_type TEXT,
       source TEXT DEFAULT 'manual' CHECK(source IN ('google_maps', 'search', 'agent_scrape', 'hubspot', 'manual')),
       campaign_id INTEGER,
-      status TEXT DEFAULT 'new' CHECK(status IN ('new', 'lead', 'discovery', 'qualifying', 'ready_for_work', 'bad_data', 'do_not_call', 'not_a_fit', 'skipped')),
+      status TEXT DEFAULT 'new' CHECK(status IN ('new', 'lead', 'discovery', 'qualifying', 'ready_for_work', 'bad_data', 'do_not_call', 'not_a_fit', 'skipped', 'duplicate')),
       score INTEGER DEFAULT 0,
       score_tier TEXT DEFAULT 'cold' CHECK(score_tier IN ('cold', 'warm', 'hot', 'qualified', 'dead')),
       assigned_to INTEGER,
@@ -644,12 +644,12 @@ function createTables() {
   try { db.exec('ALTER TABLE ad_tracking_visits ADD COLUMN visitor_id TEXT'); } catch (e) {}
   try { db.exec('CREATE INDEX IF NOT EXISTS idx_tracking_visits_visitor ON ad_tracking_visits(visitor_id)'); } catch (e) {}
 
-  // Migration: add 'skipped' to leads status CHECK constraint
-  // SQLite can't ALTER CHECK, so recreate the table if it doesn't already include 'skipped'
+  // Migration: add 'skipped'/'duplicate' to leads status CHECK constraint
+  // SQLite can't ALTER CHECK, so recreate the table if it doesn't already include them
   try {
     const leadsSchema = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='leads'").get();
-    if (leadsSchema && leadsSchema.sql && !leadsSchema.sql.includes("'skipped'")) {
-      console.log('[MIGRATION] Adding skipped status to leads table...');
+    if (leadsSchema && leadsSchema.sql && !leadsSchema.sql.includes("'duplicate'")) {
+      console.log('[MIGRATION] Adding skipped/duplicate status to leads table...');
       db.pragma('foreign_keys = OFF');
       db.prepare('BEGIN TRANSACTION').run();
       db.prepare(`CREATE TABLE leads_backup AS SELECT * FROM leads`).run();
@@ -661,7 +661,7 @@ function createTables() {
         company_name TEXT, job_title TEXT, industry TEXT, city TEXT, state TEXT, service_type TEXT,
         source TEXT DEFAULT 'manual' CHECK(source IN ('google_maps', 'search', 'agent_scrape', 'hubspot', 'manual')),
         campaign_id INTEGER,
-        status TEXT DEFAULT 'new' CHECK(status IN ('new', 'lead', 'discovery', 'qualifying', 'ready_for_work', 'bad_data', 'do_not_call', 'not_a_fit', 'skipped')),
+        status TEXT DEFAULT 'new' CHECK(status IN ('new', 'lead', 'discovery', 'qualifying', 'ready_for_work', 'bad_data', 'do_not_call', 'not_a_fit', 'skipped', 'duplicate')),
         score INTEGER DEFAULT 0,
         score_tier TEXT DEFAULT 'cold' CHECK(score_tier IN ('cold', 'warm', 'hot', 'qualified', 'dead')),
         assigned_to INTEGER, sequence_id INTEGER, current_step INTEGER DEFAULT 0,
