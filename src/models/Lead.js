@@ -10,8 +10,8 @@ const Lead = {
     const meetingLink = `${config.links.meetingBaseUrl}?name=${encodeURIComponent(data.first_name || '')}&email=${encodeURIComponent(data.email || '')}`;
 
     const stmt = db.prepare(`
-      INSERT INTO leads (unique_id, first_name, last_name, email, phone, company_name, job_title, industry, service_type, city, state, source, campaign_id, sequence_id, sequence_status, next_action_at, video_link, app_download_link, meeting_link, hubspot_id, tags, enrichment_sources, data_completeness, quality_score, qualification_grade, phone_line_type, website_status, enrichment_data, website, address, rating, review_count, employee_count, ad_campaign_id, ad_platform, ad_lead_form_data)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', datetime('now'), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO leads (unique_id, first_name, last_name, email, phone, company_name, job_title, industry, service_type, city, state, source, campaign_id, sequence_id, sequence_status, next_action_at, video_link, app_download_link, meeting_link, hubspot_id, notes, tags, enrichment_sources, data_completeness, quality_score, qualification_grade, phone_line_type, website_status, enrichment_data, website, address, rating, review_count, employee_count, ad_campaign_id, ad_platform, ad_lead_form_data)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', datetime('now'), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     const result = stmt.run(
@@ -33,6 +33,7 @@ const Lead = {
       appLink,
       meetingLink,
       data.hubspot_id || '',
+      data.notes || '',
       data.tags || '',
       data.enrichment_sources || '',
       data.data_completeness || 0,
