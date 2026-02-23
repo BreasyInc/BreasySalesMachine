@@ -13,7 +13,7 @@ router.get('/overview', (req, res) => {
   const campaignFilter = campaignId ? `AND campaign_id = ${parseInt(campaignId)}` : '';
 
   const totalLeads = db.prepare(`SELECT COUNT(*) as c FROM leads WHERE 1=1 ${campaignFilter}`).get().c;
-  const totalContacted = db.prepare(`SELECT COUNT(*) as c FROM leads WHERE status != 'new' ${campaignFilter}`).get().c;
+  const totalContacted = db.prepare(`SELECT COUNT(*) as c FROM leads WHERE status NOT IN ('new', 'skipped', 'duplicate') AND (total_sms_sent > 0 OR total_emails_sent > 0 OR total_calls_made > 0) ${campaignFilter}`).get().c;
   const totalEngaged = db.prepare(`SELECT COUNT(*) as c FROM leads WHERE replied = 1 ${campaignFilter}`).get().c;
   const totalQualified = db.prepare(`SELECT COUNT(*) as c FROM leads WHERE status IN ('qualifying', 'ready_for_work') ${campaignFilter}`).get().c;
   const totalMeetings = db.prepare(`SELECT COUNT(*) as c FROM leads WHERE meeting_booked = 1 ${campaignFilter}`).get().c;
