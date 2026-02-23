@@ -90,7 +90,7 @@ const Lead = {
       JOIN sequence_steps ss ON ss.sequence_id = l.sequence_id AND ss.step_number = l.current_step + 1
       WHERE l.sequence_status = 'active'
         AND l.next_action_at <= datetime('now')
-        AND l.status NOT IN ('bad_data', 'do_not_call', 'not_a_fit')
+        AND l.status NOT IN ('bad_data', 'do_not_call', 'not_a_fit', 'skipped')
       ORDER BY l.score DESC
       LIMIT ?
     `).all(limit);
@@ -112,7 +112,14 @@ const Lead = {
     let where = 'WHERE 1=1';
     const params = [];
 
-    if (filters.status) { where += ' AND status = ?'; params.push(filters.status); }
+    if (filters.status === 'import_duplicate') {
+      where += " AND tags LIKE '%import_duplicate%'";
+    } else if (filters.status) {
+      where += ' AND status = ?'; params.push(filters.status);
+    } else {
+      // "All" tab: exclude skipped leads from the main list
+      where += " AND status != 'skipped'";
+    }
     if (filters.score_tier) { where += ' AND score_tier = ?'; params.push(filters.score_tier); }
     if (filters.campaign_id) { where += ' AND campaign_id = ?'; params.push(filters.campaign_id); }
     if (filters.sequence_status) { where += ' AND sequence_status = ?'; params.push(filters.sequence_status); }

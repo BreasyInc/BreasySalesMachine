@@ -980,6 +980,32 @@ router.post('/import-csv', (req, res) => {
               industry,
               reason,
             });
+            // Persist skipped lead in DB so it appears on the Leads page Skipped tab
+            try {
+              Lead.create({
+                first_name: firstName,
+                last_name: lastName,
+                email,
+                phone,
+                company_name: companyName,
+                city,
+                state,
+                address,
+                service_type: serviceType,
+                industry,
+                source: source,
+                campaign_id: campaignId,
+                notes: reason,
+                tags: 'skipped',
+              });
+              // Set status to 'skipped' after creation (create defaults to 'new')
+              const skippedLead = Lead.findByPhone(phone) || Lead.findByEmail(email);
+              if (skippedLead) {
+                Lead.update(skippedLead.id, { status: 'skipped', sequence_status: 'stopped' });
+              }
+            } catch (e) {
+              // Ignore if insert fails (e.g. duplicate phone)
+            }
             continue;
           }
         }
@@ -1005,6 +1031,11 @@ router.post('/import-csv', (req, res) => {
               view_url: `/leads/${existingLead.id}`,
             },
           });
+          // Tag existing lead so it shows in the Duplicates tab
+          const currentTags = existingLead.tags || '';
+          if (!currentTags.includes('import_duplicate')) {
+            Lead.update(existingLead.id, { tags: currentTags ? `${currentTags},import_duplicate` : 'import_duplicate' });
+          }
           continue;
         }
 

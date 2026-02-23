@@ -91,7 +91,7 @@ function createTables() {
       service_type TEXT,
       source TEXT DEFAULT 'manual' CHECK(source IN ('google_maps', 'search', 'agent_scrape', 'hubspot', 'manual')),
       campaign_id INTEGER,
-      status TEXT DEFAULT 'new' CHECK(status IN ('new', 'lead', 'discovery', 'qualifying', 'ready_for_work', 'bad_data', 'do_not_call', 'not_a_fit')),
+      status TEXT DEFAULT 'new' CHECK(status IN ('new', 'lead', 'discovery', 'qualifying', 'ready_for_work', 'bad_data', 'do_not_call', 'not_a_fit', 'skipped')),
       score INTEGER DEFAULT 0,
       score_tier TEXT DEFAULT 'cold' CHECK(score_tier IN ('cold', 'warm', 'hot', 'qualified', 'dead')),
       assigned_to INTEGER,
@@ -644,6 +644,61 @@ function createTables() {
   try { db.exec('ALTER TABLE ad_tracking_visits ADD COLUMN visitor_id TEXT'); } catch (e) {}
   try { db.exec('CREATE INDEX IF NOT EXISTS idx_tracking_visits_visitor ON ad_tracking_visits(visitor_id)'); } catch (e) {}
 
+  // Migration: add 'skipped' to leads status CHECK constraint
+  // SQLite can't ALTER CHECK, so recreate the table if it doesn't already include 'skipped'
+  try {
+    const leadsSchema = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='leads'").get();
+    if (leadsSchema && leadsSchema.sql && !leadsSchema.sql.includes("'skipped'")) {
+      console.log('[MIGRATION] Adding skipped status to leads table...');
+      db.pragma('foreign_keys = OFF');
+      db.prepare('BEGIN TRANSACTION').run();
+      db.prepare(`CREATE TABLE leads_backup AS SELECT * FROM leads`).run();
+      db.prepare('DROP TABLE leads').run();
+      db.prepare(`CREATE TABLE leads (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        unique_id TEXT NOT NULL UNIQUE,
+        first_name TEXT, last_name TEXT, email TEXT, phone TEXT,
+        company_name TEXT, job_title TEXT, industry TEXT, city TEXT, state TEXT, service_type TEXT,
+        source TEXT DEFAULT 'manual' CHECK(source IN ('google_maps', 'search', 'agent_scrape', 'hubspot', 'manual')),
+        campaign_id INTEGER,
+        status TEXT DEFAULT 'new' CHECK(status IN ('new', 'lead', 'discovery', 'qualifying', 'ready_for_work', 'bad_data', 'do_not_call', 'not_a_fit', 'skipped')),
+        score INTEGER DEFAULT 0,
+        score_tier TEXT DEFAULT 'cold' CHECK(score_tier IN ('cold', 'warm', 'hot', 'qualified', 'dead')),
+        assigned_to INTEGER, sequence_id INTEGER, current_step INTEGER DEFAULT 0,
+        sequence_status TEXT DEFAULT 'pending' CHECK(sequence_status IN ('pending', 'active', 'paused', 'completed', 'stopped')),
+        next_action_at TEXT,
+        sms_opt_out INTEGER DEFAULT 0, email_opt_out INTEGER DEFAULT 0, call_opt_out INTEGER DEFAULT 0,
+        last_contacted_at TEXT, last_reply_at TEXT,
+        total_sms_sent INTEGER DEFAULT 0, total_emails_sent INTEGER DEFAULT 0, total_calls_made INTEGER DEFAULT 0,
+        replied INTEGER DEFAULT 0, call_answered INTEGER DEFAULT 0, call_qualified INTEGER DEFAULT 0,
+        app_downloaded INTEGER DEFAULT 0, meeting_booked INTEGER DEFAULT 0,
+        video_link TEXT, app_download_link TEXT, meeting_link TEXT,
+        hubspot_id TEXT, notes TEXT, tags TEXT,
+        created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')),
+        FOREIGN KEY (campaign_id) REFERENCES campaigns(id),
+        FOREIGN KEY (sequence_id) REFERENCES sequences(id)
+      )`).run();
+      // Copy data back — use only columns that exist in both tables
+      const backupCols = db.prepare("PRAGMA table_info(leads_backup)").all().map(c => c.name);
+      const newCols = db.prepare("PRAGMA table_info(leads)").all().map(c => c.name);
+      const commonCols = backupCols.filter(c => newCols.includes(c)).join(', ');
+      db.prepare(`INSERT INTO leads (${commonCols}) SELECT ${commonCols} FROM leads_backup`).run();
+      db.prepare('DROP TABLE leads_backup').run();
+      db.prepare('COMMIT').run();
+      db.pragma('foreign_keys = ON');
+      // Recreate indexes
+      db.prepare('CREATE INDEX IF NOT EXISTS idx_leads_phone ON leads(phone)').run();
+      db.prepare('CREATE INDEX IF NOT EXISTS idx_leads_email ON leads(email)').run();
+      db.prepare('CREATE INDEX IF NOT EXISTS idx_leads_status ON leads(status)').run();
+      db.prepare('CREATE INDEX IF NOT EXISTS idx_leads_score_tier ON leads(score_tier)').run();
+      db.prepare('CREATE INDEX IF NOT EXISTS idx_leads_sequence_status ON leads(sequence_status)').run();
+      db.prepare('CREATE INDEX IF NOT EXISTS idx_leads_next_action ON leads(next_action_at)').run();
+      db.prepare('CREATE INDEX IF NOT EXISTS idx_leads_campaign ON leads(campaign_id)').run();
+      db.prepare('CREATE INDEX IF NOT EXISTS idx_leads_service_type ON leads(service_type)').run();
+      console.log('[MIGRATION] Leads table updated with skipped status.');
+    }
+  } catch (e) { console.log('[MIGRATION] skipped status error:', e.message); }
+
   // Migration: expand source CHECK constraint to include 'ad_campaign'
   // SQLite doesn't support ALTER CHECK, so we recreate the column constraint isn't enforceable
   // Instead, we'll just drop the check by recreating
@@ -653,9 +708,7 @@ function createTables() {
       // SQLite workaround: Create a new table without constraint, copy data, swap
       const tableExists = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='leads'").get();
       if (tableExists && tableExists.sql && !tableExists.sql.includes('ad_campaign')) {
-        db.exec(`
-          UPDATE leads SET source = 'manual' WHERE source NOT IN ('google_maps', 'search', 'agent_scrape', 'hubspot', 'manual');
-        `);
+        db.prepare(`UPDATE leads SET source = 'manual' WHERE source NOT IN ('google_maps', 'search', 'agent_scrape', 'hubspot', 'manual')`).run();
         // We can't alter CHECK constraints in SQLite, so we'll handle it at the application level
         // For now, ad-captured leads use source='manual' with ad_campaign_id set to distinguish them
       }
